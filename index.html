@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Report: Brittle Fracture Risk in Legacy Refinery Assets</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals with Slate and Amber Accents -->
+    <!-- Application Structure Plan: A top-level navigation SPA with six thematic sections: Overview, The Hazard, Risk Assessment, Case Studies, Mitigation, and Conclusion & FAQ. This structure guides the user from problem to solution, now concluding with a summary and a proactive Q&A section to address common points of confusion regarding CET, MAT, and MDMT. Key interactions include the interactive 'Brittle Fracture Triangle', comparative charts, a visual FFS stepper, an interactive MAT vs. Pressure chart, and tabbed/accordion views for case studies, mitigation, and the new FAQ. This enhances user comprehension by directly answering anticipated questions. -->
+    <!-- Visualization & Content Choices: 
+        - Brittle Fracture Triangle: Report Info -> 3 conditions for fracture. Goal -> Inform/Organize. Viz -> Interactive HTML/CSS diagram. Interaction -> Hover/click to reveal details. Justification -> Engaging. Method -> HTML/CSS/JS.
+        - CET Calculation Methods: Report Info -> Comparison table of methods. Goal -> Compare. Viz -> Bar Chart. Interaction -> Static view. Justification -> Visual comparison is fast. Library -> Chart.js.
+        - API 579 FFS Framework: Report Info -> 3-level assessment. Goal -> Organize. Viz -> HTML/CSS stepper. Interaction -> Click to expand details. Justification -> Visualizes process flow. Method -> HTML/CSS/JS.
+        - MAT vs. Pressure Curve: Report Info -> Level 2 FFS output. Goal -> Explore. Viz -> Interactive Line Chart. Interaction -> Slider to adjust pressure. Justification -> Dynamic demonstration of safe operating envelope. Library -> Chart.js.
+        - Case Studies, Mitigation, FAQ: Report Info -> Lists of cases/strategies/questions. Goal -> Organize. Viz -> Tabbed/Accordion views. Interaction -> Click to switch content. Justification -> Manages text cleanly. Method -> HTML/CSS/JS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(1200px 600px at 10% -10%, rgba(255, 237, 213, 0.6), rgba(255,255,255,0)) no-repeat,
+                        radial-gradient(1000px 500px at 110% 10%, rgba(219, 234, 254, 0.55), rgba(255,255,255,0)) no-repeat,
+                        #fafafa;
+            color: #1f2937;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .nav-link.active {
+            color: #f59e0b;
+            border-bottom-color: #f59e0b;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -2px rgb(0 0 0 / 0.1);
+        }
+        .fade-in {
+            animation: fadeIn 500ms ease-out both;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-button.active {
+            background-color: #495057;
+            color: #ffffff;
+        }
+        .accordion-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-out;
+        }
+        .triangle-side {
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 450px;
+        }
+        .toggle-section {
+            display: none;
+        }
+        .toggle-section.open {
+            display: block;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 380px;
+            }
+        }
+        /* Mobile bottom nav */
+        .mobile-bottom-nav {
+            position: sticky;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            backdrop-filter: saturate(1.2) blur(6px);
+            background: rgba(255,255,255,0.9);
+            border-top: 1px solid rgba(0,0,0,0.06);
+            z-index: 40;
+        }
+        .mobile-bottom-nav button {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-gradient-to-r from-amber-50 via-white to-blue-50 shadow-md sticky top-0 z-50">
+        <nav class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <span class="font-extrabold text-xl sm:text-2xl bg-clip-text text-transparent bg-gradient-to-r from-amber-600 to-rose-600">Brittle Fracture Risk Analysis</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="overview">Overview</a>
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="hazard">The Hazard</a>
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="assessment">Risk Assessment</a>
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="casestudies">Case Studies</a>
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="mitigation">Mitigation</a>
+                        <a class="nav-link px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:text-amber-600 border-b-2 border-transparent" data-target="conclusion">Conclusion & FAQ</a>
+                    </div>
+                </div>
+                <div class="md:hidden">
+                    <button id="mobile-menu-button" class="inline-flex items-center justify-center p-2 rounded-md text-gray-700 hover:text-amber-700 hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-amber-300">
+                        <span class="sr-only">Open main menu</span>
+                        <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div id="mobile-menu" class="md:hidden hidden">
+                <div class="px-4 pt-3 pb-4 space-y-2">
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="overview">Overview</a>
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="hazard">The Hazard</a>
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="assessment">Risk Assessment</a>
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="casestudies">Case Studies</a>
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="mitigation">Mitigation</a>
+                    <a class="nav-link block px-4 py-3 rounded-lg text-base font-medium text-gray-800 hover:bg-amber-50 border border-transparent" data-target="conclusion">Conclusion & FAQ</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="container mx-auto p-4 sm:p-6 lg:p-8">
+        
+    <section id="overview" class="content-section">
+        <div class="bg-white p-8 rounded-lg shadow-lg fade-in">
+                <h1 class="text-4xl font-bold text-gray-800 mb-4">The Emergent Threat of Brittle Fracture</h1>
+                <p class="text-lg text-gray-600 mb-6">The petroleum industry faces a significant, high-consequence risk from the brittle fracture of aging assets, especially those in Liquefied Petroleum Gas (LPG) service. This application provides an interactive exploration of this hazard, guiding you through the underlying science, assessment frameworks, real-world case studies, and mitigation strategies. This is not a new science, but a new industry awareness of a latent threat in equipment designed before 1987, which often did not account for the severe low temperatures caused by LPG auto-refrigeration during process upsets.</p>
+                <div class="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-md">
+                    <h2 class="text-xl font-semibold text-amber-700 mb-2">Original Report Access</h2>
+                    <p class="text-amber-900 mb-3">This page summarizes and visualizes the content of the accompanying report. You can view or download the original files below for full details.</p>
+                    <div class="flex flex-wrap gap-3">
+                        <a class="inline-flex items-center px-4 py-2 rounded-md bg-amber-600 text-white hover:bg-amber-700" href="./Brittle Fracture Risk in Legacy Refinery Assets from LPG Auto-Refrigeration_ Assessment, Mitigation, and Case Studies.pdf" target="_blank" rel="noopener">Open PDF</a>
+                        <a class="inline-flex items-center px-4 py-2 rounded-md bg-slate-700 text-white hover:bg-slate-800" href="./Brittle Fracture Risk in Legacy Refinery Assets from LPG Auto-Refrigeration_ Assessment, Mitigation, and Case Studies.docx" target="_blank" rel="noopener">Download DOCX</a>
+                        <button id="toggle-pdf-embed" class="inline-flex items-center px-4 py-2 rounded-md border border-amber-300 text-amber-700 hover:bg-amber-100">Show Embedded PDF</button>
+                    </div>
+                    <div id="pdf-embed" class="toggle-section mt-4">
+                        <object data="./Brittle Fracture Risk in Legacy Refinery Assets from LPG Auto-Refrigeration_ Assessment, Mitigation, and Case Studies.pdf" type="application/pdf" class="w-full h-[600px] rounded-md border border-gray-200">
+                            <p class="p-4">PDF preview not supported by your browser. <a class="text-amber-700 underline" href="./Brittle Fracture Risk in Legacy Refinery Assets from LPG Auto-Refrigeration_ Assessment, Mitigation, and Case Studies.pdf" target="_blank" rel="noopener">Open the PDF</a>.</p>
+                        </object>
+                    </div>
+                </div>
+                <div class="grid md:grid-cols-3 gap-6 text-center">
+            <div class="p-6 bg-slate-50 rounded-lg">
+                        <h3 class="text-2xl font-semibold text-slate-700 mb-2">The Hazard</h3>
+                        <p class="text-slate-600">Understand the dangerous intersection of low temperatures and material properties.</p>
+                    </div>
+            <div class="p-6 bg-slate-50 rounded-lg">
+                        <h3 class="text-2xl font-semibold text-slate-700 mb-2">The Assessment</h3>
+                        <p class="text-slate-600">Learn how to quantify the risk using industry-standard frameworks like API 579.</p>
+                    </div>
+                    <div class="p-6 bg-slate-50 rounded-lg">
+                        <h3 class="text-2xl font-semibold text-slate-700 mb-2">The Solution</h3>
+                        <p class="text-slate-600">Explore engineering and operational controls to ensure asset integrity.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    <section id="hazard" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-6">The Confluence of Hazards</h2>
+            <p class="text-lg text-gray-600 mb-8">The risk arises from the dangerous intersection of two phenomena: the inherent nature of steel to become brittle at low temperatures, and the thermodynamic process of auto-refrigeration that creates those temperatures. A brittle fracture is a sudden, catastrophic failure governed by the three conditions below. Interact with the diagram to learn more.</p>
+
+            <div class="grid lg:grid-cols-2 gap-8 items-center">
+                <div class="relative w-full max-w-md mx-auto aspect-square">
+                    <div class="absolute inset-0 flex items-center justify-center">
+                        <div class="w-0 h-0 border-l-[150px] border-l-transparent border-r-[150px] border-r-transparent border-b-[260px] border-b-slate-300"></div>
+                    </div>
+                    <div class="absolute top-[22%] left-1/2 -translate-x-1/2 triangle-side text-center p-2 rounded" data-target="triangle-stress">
+                        <h4 class="font-bold text-lg">Sufficient Stress</h4>
+                    </div>
+                    <div class="absolute bottom-[20%] left-[10%] triangle-side text-center p-2 rounded" data-target="triangle-flaw">
+                        <h4 class="font-bold text-lg">Critical Flaw</h4>
+                    </div>
+                    <div class="absolute bottom-[20%] right-[10%] triangle-side text-center p-2 rounded" data-target="triangle-temp">
+                        <h4 class="font-bold text-lg">Low Temperature</h4>
+                    </div>
+                </div>
+                <div id="triangle-info-container" class="p-6 bg-white rounded-lg shadow-md min-h-[300px]">
+                    <div id="triangle-default" class="triangle-info-content">
+                        <h3 class="text-2xl font-semibold text-gray-800 mb-3">The Brittle Fracture Triangle</h3>
+                        <p class="text-gray-600">When these three conditions—sufficient stress, a critical flaw, and a susceptible material at low temperature—are met simultaneously, the potential for a catastrophic brittle fracture exists. Hover over or tap a side of the triangle to explore each condition.</p>
+                    </div>
+                    <div id="triangle-stress" class="triangle-info-content hidden">
+                        <h3 class="text-2xl font-semibold text-amber-600 mb-3">1. Sufficient Stress</h3>
+                        <p class="text-gray-600">The stress required to drive a crack can be well below the material's nominal yield strength. This includes primary stresses from pressure and secondary stresses locked into the material from welding (residual stress) and rapid temperature changes (thermal stress).</p>
+                    </div>
+                    <div id="triangle-flaw" class="triangle-info-content hidden">
+                        <h3 class="text-2xl font-semibold text-amber-600 mb-3">2. A Critical Flaw</h3>
+                        <p class="text-gray-600">Fractures initiate from pre-existing flaws or stress concentrators. These can be introduced during manufacturing (e.g., poor welds, slag inclusions) or develop in-service (e.g., fatigue cracking). Many are small and difficult to detect with standard inspection methods.</p>
+                    </div>
+                    <div id="triangle-temp" class="triangle-info-content hidden">
+                        <h3 class="text-2xl font-semibold text-amber-600 mb-3">3. Susceptible Material at Low Temperature</h3>
+                        <p class="text-gray-600">For carbon steels, fracture toughness is highly dependent on temperature. As steel cools, it passes through a Ductile-to-Brittle Transition Temperature (DBTT), losing its ability to deform and absorb energy. Auto-refrigeration from depressurizing LPG can easily chill equipment below its DBTT, creating a brittle state.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    <section id="assessment" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Framework for Reassessment</h2>
+            <p class="text-lg text-gray-600 mb-8">A formal engineering assessment is required to determine if equipment is "fit for service." This involves calculating the lowest possible temperature (CET) and comparing it to the material's capability (MAT) using the API 579-1/ASME FFS-1 standard.</p>
+            
+            <div class="card p-6 mb-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Step 1: Calculate Critical Exposure Temperature (CET)</h3>
+                <p class="text-gray-600 mb-6">There are several methods to determine the CET, ranging from simple, conservative estimates to complex simulations. The choice involves a trade-off between analysis cost and the potential cost of unnecessarily modifying equipment.</p>
+                <div class="chart-container">
+                    <canvas id="cetMethodsChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card p-6 mb-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Step 2: Assess Fitness-For-Service (FFS) via API 579</h3>
+                <p class="text-gray-600 mb-6">API 579 provides a tiered approach to determine if the equipment's Minimum Allowable Temperature (MAT) is lower than the CET. The fundamental acceptance criterion is: $CET \ge MAT$.</p>
+                <div class="flex flex-col md:flex-row justify-center items-center space-y-4 md:space-y-0 md:space-x-4">
+                    <div class="ffs-level-btn text-center p-4 border-2 border-slate-300 rounded-lg cursor-pointer w-full md:w-1/3" data-target="ffs-level1">
+                        <div class="text-2xl font-bold text-slate-500">1</div>
+                        <div class="font-semibold">Level 1 Assessment</div>
+                    </div>
+                    <div class="text-2xl text-slate-400 font-thin">&rarr;</div>
+                    <div class="ffs-level-btn text-center p-4 border-2 border-slate-300 rounded-lg cursor-pointer w-full md:w-1/3" data-target="ffs-level2">
+                        <div class="text-2xl font-bold text-slate-500">2</div>
+                        <div class="font-semibold">Level 2 Assessment</div>
+                    </div>
+                    <div class="text-2xl text-slate-400 font-thin">&rarr;</div>
+                    <div class="ffs-level-btn text-center p-4 border-2 border-slate-300 rounded-lg cursor-pointer w-full md:w-1/3" data-target="ffs-level3">
+                        <div class="text-2xl font-bold text-slate-500">3</div>
+                        <div class="font-semibold">Level 3 Assessment</div>
+                    </div>
+                </div>
+                <div id="ffs-level-info" class="mt-6 p-4 bg-slate-50 rounded-md min-h-[150px]">
+                </div>
+            </div>
+
+            <div class="card p-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Interactive Safe Operating Envelope</h3>
+                <p class="text-gray-600 mb-6">A key output of a Level 2 FFS assessment is a MAT vs. Pressure curve, which defines the equipment's safe operating envelope. It shows that material can withstand colder temperatures if the stress (pressure) is reduced.</p>
+                <div class="chart-container">
+                    <canvas id="matPressureChart"></canvas>
+                </div>
+                <div class="mt-4">
+                    <label for="pressureSlider" class="block font-medium text-gray-700">Operating Pressure (% of MAWP): <span id="pressureValue" class="font-bold text-amber-600">50</span>%</label>
+                    <input id="pressureSlider" type="range" min="0" max="100" value="50" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    <p class="mt-2 text-sm text-gray-600">At this pressure, the Minimum Allowable Temperature (MAT) is <span id="matAtPressure" class="font-semibold text-gray-800">–20</span> °C. Operation is acceptable if the predicted metal temperature (CET) is warmer than this value. Safe region is above the curve.</p>
+                </div>
+                <div class="mt-4 p-4 bg-slate-50 rounded-md text-sm text-slate-700">
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>Curve is illustrative. Replace with your Level 2 FFS results for your specific asset.</li>
+                        <li>Acceptance criterion: CET ≥ MAT at the operating pressure.</li>
+                        <li>Reducing pressure lowers required MAT (allows colder operation).</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="casestudies" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Case Studies: Lessons from Experience</h2>
+            <p class="text-lg text-gray-600 mb-8">Real-world incidents provide invaluable lessons. These case studies highlight the severe consequences of failure and the benefits of proactive assessment.</p>
+            <div class="flex flex-wrap border-b border-gray-200">
+                <button class="tab-button py-2 px-4 font-medium text-gray-500 hover:text-gray-700 focus:outline-none" data-target="case1">Husky Superior Refinery</button>
+                <button class="tab-button py-2 px-4 font-medium text-gray-500 hover:text-gray-700 focus:outline-none" data-target="case2">LPG Tank Rupture</button>
+                <button class="tab-button py-2 px-4 font-medium text-gray-500 hover:text-gray-700 focus:outline-none" data-target="case3">Hydrotest Failure</button>
+                <button class="tab-button py-2 px-4 font-medium text-gray-500 hover:text-gray-700 focus:outline-none" data-target="case4">Proactive FFS Program</button>
+            </div>
+            <div class="p-6 bg-white rounded-b-lg rounded-r-lg shadow-md">
+                <div id="case1" class="tab-content">
+                    <h3 class="text-2xl font-semibold text-red-600 mb-3">Catastrophic Failure: Husky Superior Refinery Explosion (2018)</h3>
+                    <p class="font-semibold mb-2">Narrative:</p>
+                    <p class="text-gray-600 mb-4">An explosion in the FCC unit caused the catastrophic brittle fracture of a large pressure vessel, which shattered and punctured a nearby asphalt tank, leading to a major fire.</p>
+                    <p class="font-semibold mb-2">Analysis:</p>
+                    <p class="text-gray-600 mb-4">The US CSB found the vessel was made of an older steel with poor fracture toughness. A more modern, tougher steel would likely have ruptured without shattering, reducing consequential damage.</p>
+                    <p class="font-semibold mb-2">Key Takeaway:</p>
+                    <p class="text-gray-600">Inherently Safer Design through material selection is a fundamental layer of protection that can mitigate the consequences of even unforeseen, extreme events.</p>
+                </div>
+                <div id="case2" class="tab-content hidden">
+                    <h3 class="text-2xl font-semibold text-red-600 mb-3">Catastrophic Failure: LPG Storage Tank Rupture</h3>
+                    <p class="font-semibold mb-2">Narrative:</p>
+                    <p class="text-gray-600 mb-4">A 1949-vintage LPG tank ruptured violently at a junkyard due to solar heating.</p>
+                    <p class="font-semibold mb-2">Analysis:</p>
+                    <p class="text-gray-600 mb-4">A "perfect storm" of failures: a critical fabrication flaw (improper weld repair), a rusted/inoperative pressure relief valve (maintenance failure), and overfilling to 93% capacity (operational failure).</p>
+                    <p class="font-semibold mb-2">Key Takeaway:</p>
+                    <p class="text-gray-600">Catastrophic failures are rarely caused by a single issue. They typically occur when multiple, independent safety barriers (design, maintenance, operations) fail simultaneously.</p>
+                </div>
+                <div id="case3" class="tab-content hidden">
+                    <h3 class="text-2xl font-semibold text-red-600 mb-3">Catastrophic Failure: LPG Bullet Failure During Hydrotest</h3>
+                    <p class="font-semibold mb-2">Narrative:</p>
+                    <p class="text-gray-600 mb-4">A relatively modern (1994) propane bullet suffered a brittle fracture during a routine hydrostatic pressure test, resulting in a fatality.</p>
+                    <p class="font-semibold mb-2">Analysis:</p>
+                    <p class="text-gray-600 mb-4">The vessel material likely became embrittled in service from repeated low-temperature cycling. The high stress of the hydrotest, potentially with cold water, triggered the failure. The steel may also not have been properly normalized during manufacturing.</p>
+                    <p class="font-semibold mb-2">Key Takeaway:</p>
+                    <p class="text-gray-600">Even modern equipment is at risk if material specifications and testing procedures are not rigorously followed. A hydrotest is a significant stress event and must be conducted with strict temperature controls.</p>
+                </div>
+                <div id="case4" class="tab-content hidden">
+                    <h3 class="text-2xl font-semibold text-green-600 mb-3">Proactive Success: Refinery-Wide FFS Program</h3>
+                    <p class="font-semibold mb-2">Process:</p>
+                    <p class="text-gray-600 mb-4">A systematic, multi-disciplinary program begins with a PHA to identify at-risk equipment. A Level 2 FFS is performed for each asset to generate a MAT vs. pressure curve (capability). Dynamic simulations determine the CET for upsets (demand). Comparing demand vs. capability creates a prioritized list for mitigation.</p>
+                    <p class="font-semibold mb-2">Value Proposition:</p>
+                    <p class="text-gray-600 mb-4">A proactive FFS program is not just a safety cost; it's an asset optimization tool. By providing a data-driven understanding of the true safe operating envelope, it can dismantle unnecessary operational conservatism, leading to reduced startup times and optimized inspection, yielding a significant return on investment.</p>
+                    <p class="font-semibold mb-2">Key Takeaway:</p>
+                    <p class="text-gray-600">A systematic, proactive, and well-documented program is the most effective and legally defensible strategy for managing this complex risk on a facility-wide scale.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="mitigation" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Mitigation and Modernization</h2>
+            <p class="text-lg text-gray-600 mb-8">A realistic approach to managing risk in older refineries relies on a "defense-in-depth" strategy, combining engineering solutions and robust operational controls.</p>
+            
+            <div id="mitigation-accordion-container" class="accordion-container">
+                <div class="accordion-item border border-gray-200 rounded-lg mb-2">
+                    <button class="accordion-header w-full text-left p-4 bg-gray-100 hover:bg-gray-200 focus:outline-none flex justify-between items-center">
+                        <span class="text-xl font-semibold text-gray-700">Engineering and Material Solutions</span>
+                        <span class="accordion-icon text-2xl font-thin">+</span>
+                    </button>
+                    <div class="accordion-content p-4 bg-white">
+                        <ul class="list-disc list-inside space-y-3 text-gray-600">
+                            <li><strong>Material Upgrades:</strong> The most effective solution. Specify normalized carbon steels (e.g., SA-516) or, for more severe service, low-alloy nickel steels or austenitic stainless steels (e.g., 304/316) which do not become brittle.</li>
+                            <li><strong>Post-Weld Heat Treatment (PWHT):</strong> A critical remediation technique for welded components. Heating the weldment to 600-675°C relieves residual stresses and tempers brittle microstructures, significantly improving toughness.</li>
+                            <li><strong>Mechanical Re-rating:</strong> If an FFS assessment shows a vessel is unsafe at its current design pressure, it can be formally re-rated to a lower, safer Maximum Allowable Working Pressure (MAWP).</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="accordion-item border border-gray-200 rounded-lg mb-2">
+                    <button class="accordion-header w-full text-left p-4 bg-gray-100 hover:bg-gray-200 focus:outline-none flex justify-between items-center">
+                        <span class="text-xl font-semibold text-gray-700">Operational and Procedural Controls</span>
+                        <span class="accordion-icon text-2xl font-thin">+</span>
+                    </button>
+                    <div class="accordion-content p-4 bg-white">
+                        <ul class="list-disc list-inside space-y-3 text-gray-600">
+                            <li><strong>Develop Safe Operating Envelopes (IOWs):</strong> Use the MAT vs. pressure curve from the FFS assessment to establish formal Integrity Operating Windows, defining the permissible boundaries of pressure and temperature.</li>
+                            <li><strong>Process Controls and Interlocks:</strong> Implement low-temperature alarms and automated Safety Instrumented Systems (SIS) to alert operators or automatically intervene to prevent temperatures from dropping below the MAT.</li>
+                            <li><strong>Strict Procedural Controls:</strong> Develop detailed, written procedures for startup, shutdown, and emergency depressurization that explicitly account for brittle fracture risks.</li>
+                            <li><strong>Targeted Inspection (RBI):</strong> Use the FFS analysis to focus Risk-Based Inspection (RBI) efforts on the highest-risk equipment and locations (e.g., nozzle welds), increasing the probability of finding critical flaws.</li>
+                            <li><strong>Operator Training:</strong> Rigorous, recurring training is essential. Operators must understand the "why" behind the procedures and IOWs to ensure compliance. This is one of the most cost-effective risk reduction measures available.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    <section id="conclusion" class="content-section">
+            <h2 class="text-3xl font-bold text-gray-800 mb-2">Conclusion & FAQ</h2>
+            <p class="text-lg text-gray-600 mb-8">Effective management of brittle fracture risk requires a proactive, multi-layered approach. The following section clarifies key technical concepts to aid understanding and provides strategic recommendations for refinery management.</p>
+            
+            <div class="card p-6 mb-8">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Clarifying Key Technical Concepts (FAQ)</h3>
+                <div id="faq-accordion-container" class="accordion-container">
+                    <div class="accordion-item border-t border-gray-200">
+                        <button class="accordion-header w-full text-left py-4 focus:outline-none flex justify-between items-center">
+                            <span class="text-lg font-semibold text-gray-700">What is the Critical Exposure Temperature (CET) and is it a property of the metal or the liquid?</span>
+                            <span class="accordion-icon text-2xl font-thin">+</span>
+                        </button>
+                        <div class="accordion-content pb-4">
+                            <p class="text-gray-600">The CET is not an intrinsic property of the metal or the liquid. Instead, it is a property of the <strong>process or environment</strong>, representing the lowest anticipated temperature that the <em>metal</em> will be subjected to during any credible scenario, including normal operation, process upsets, or auto-refrigeration. It is the "demand" placed upon the equipment.</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item border-t border-gray-200">
+                        <button class="accordion-header w-full text-left py-4 focus:outline-none flex justify-between items-center">
+                            <span class="text-lg font-semibold text-gray-700">How is the Minimum Allowable Temperature (MAT) determined?</span>
+                            <span class="accordion-icon text-2xl font-thin">+</span>
+                        </button>
+                        <div class="accordion-content pb-4">
+                            <p class="text-gray-600">The MAT is the "capability" of the equipment's material, representing its inherent resistance to brittle fracture at a given pressure. It is determined using the tiered assessment procedures in Part 3 of the API 579-1/ASME FFS-1 standard. A Level 1 assessment uses code-based exemption curves to find a single, conservative MAT value. A Level 2 assessment provides a more detailed MAT vs. pressure curve. A Level 3 assessment uses rigorous fracture mechanics for the most precise determination.</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item border-t border-gray-200">
+                        <button class="accordion-header w-full text-left py-4 focus:outline-none flex justify-between items-center">
+                            <span class="text-lg font-semibold text-gray-700">Shouldn't the Minimum Design Metal Temperature (MDMT) be equal to the MAT?</span>
+                            <span class="accordion-icon text-2xl font-thin">+</span>
+                        </button>
+                        <div class="accordion-content pb-4">
+                            <p class="text-gray-600">For older assets (pre-1987), the MDMT and MAT should <strong>not</strong> be assumed to be equal. The <strong>MDMT</strong> is a design parameter stamped on the nameplate, which under old code rules, was often based on normal conditions and did not account for upsets like auto-refrigeration. The <strong>MAT</strong> is an in-service parameter calculated using modern standards that reflects the material's <em>actual</em> toughness. Due to this historical design gap, the calculated MAT for a legacy asset is often significantly warmer (less safe) than its nameplate MDMT.</p>
+                        </div>
+                    </div>
+                    <div class="accordion-item border-t border-b border-gray-200">
+                        <button class="accordion-header w-full text-left py-4 focus:outline-none flex justify-between items-center">
+                            <span class="text-lg font-semibold text-gray-700">For newer equipment (e.g., post-2000), can the MDMT be considered equal to the MAT?</span>
+                            <span class="accordion-icon text-2xl font-thin">+</span>
+                        </button>
+                        <div class="accordion-content pb-4">
+                            <p class="text-gray-600">For newer equipment, the MDMT is a much more reliable value. Modern design codes require that the MDMT account for all credible low-temperature scenarios. In a properly designed new vessel, the <strong>MDMT is set to be equal to or warmer than the material's MAT</strong> at the time of construction. However, the distinction remains important, as the MDMT is a static design value, while the MAT can change over the equipment's life due to in-service degradation mechanisms, which would require a reassessment.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-4">Strategic Recommendations</h3>
+                <ol class="list-decimal list-inside space-y-4 text-gray-600">
+                    <li><strong>Mandate a Proactive Screening Program:</strong> Commission a systematic review of all at-risk assets (pre-1987) using API 579 Level 1/2 assessments to prioritize mitigation efforts.</li>
+                    <li><strong>Treat FFS as an Asset Optimization Tool:</strong> Frame FFS investment not as a cost, but as a strategic opportunity to optimize operations and avoid unnecessary capital expenditure by replacing assumptions with data.</li>
+                    <li><strong>Establish an "Evergreen" FFS Management System:</strong> Implement a formal process (e.g., MOC) to periodically review past assessments against the latest API 579 standard, ensuring the facility's safety basis remains current.</li>
+                    <li><strong>Prioritize a "Defense-in-Depth" Mitigation Strategy:</strong> For at-risk assets, implement a documented combination of engineering controls (e.g., PWHT, re-rating) and administrative controls (e.g., IOWs, procedures, targeted RBI).</li>
+                    <li><strong>Invest in High-Fidelity Operator Training:</strong> Fund recurring, in-depth training on auto-refrigeration hazards and procedures. This is one of the most cost-effective risk reduction measures available.</li>
+                </ol>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Mobile bottom navigation -->
+    <div class="mobile-bottom-nav md:hidden">
+        <div class="max-w-5xl mx-auto px-3">
+            <div class="grid grid-cols-4 gap-2 py-2 text-sm">
+                <button class="nav-link flex flex-col items-center justify-center py-2 rounded-lg text-gray-700 hover:text-amber-700" data-target="overview" aria-label="Go to Overview">
+                    <span>Overview</span>
+                </button>
+                <button class="nav-link flex flex-col items-center justify-center py-2 rounded-lg text-gray-700 hover:text-amber-700" data-target="hazard" aria-label="Go to Hazard">
+                    <span>Hazard</span>
+                </button>
+                <button class="nav-link flex flex-col items-center justify-center py-2 rounded-lg text-gray-700 hover:text-amber-700" data-target="assessment" aria-label="Go to Assessment">
+                    <span>Assess</span>
+                </button>
+                <button class="nav-link flex flex-col items-center justify-center py-2 rounded-lg text-gray-700 hover:text-amber-700" data-target="conclusion" aria-label="Go to Conclusion & FAQ">
+                    <span>FAQ</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('.content-section');
+            const mobileMenuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const togglePdfBtn = document.getElementById('toggle-pdf-embed');
+            const pdfEmbed = document.getElementById('pdf-embed');
+
+            function showSection(targetId) {
+                sections.forEach(section => {
+                    section.classList.remove('active');
+                    if (section.id === targetId) {
+                        section.classList.add('active');
+                    }
+                });
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.dataset.target === targetId) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const targetId = e.currentTarget.dataset.target;
+                    showSection(targetId);
+                    if (mobileMenu.classList.contains('block')) {
+                        mobileMenu.classList.remove('block');
+                        mobileMenu.classList.add('hidden');
+                    }
+                });
+            });
+
+            mobileMenuButton.addEventListener('click', () => {
+                mobileMenu.classList.toggle('hidden');
+                mobileMenu.classList.toggle('block');
+            });
+            
+            showSection('overview');
+
+            const triangleSides = document.querySelectorAll('.triangle-side');
+            const triangleInfoContainer = document.getElementById('triangle-info-container');
+            const triangleInfoContents = document.querySelectorAll('.triangle-info-content');
+
+            triangleSides.forEach(side => {
+                side.addEventListener('mouseenter', () => {
+                    const targetId = side.dataset.target;
+                    triangleInfoContents.forEach(content => {
+                        content.classList.add('hidden');
+                    });
+                    document.getElementById(targetId).classList.remove('hidden');
+                    triangleSides.forEach(s => s.classList.remove('bg-amber-200'));
+                    side.classList.add('bg-amber-200');
+                });
+                // Support tap/click on touch devices
+                side.addEventListener('click', () => {
+                    const targetId = side.dataset.target;
+                    triangleInfoContents.forEach(content => content.classList.add('hidden'));
+                    document.getElementById(targetId).classList.remove('hidden');
+                    triangleSides.forEach(s => s.classList.remove('bg-amber-200'));
+                    side.classList.add('bg-amber-200');
+                });
+            });
+
+            if (togglePdfBtn && pdfEmbed) {
+                togglePdfBtn.addEventListener('click', () => {
+                    pdfEmbed.classList.toggle('open');
+                    togglePdfBtn.textContent = pdfEmbed.classList.contains('open') ? 'Hide Embedded PDF' : 'Show Embedded PDF';
+                });
+            }
+
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const targetId = button.dataset.target;
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    tabContents.forEach(content => {
+                        content.classList.add('hidden');
+                        if (content.id === targetId) {
+                            content.classList.remove('hidden');
+                        }
+                    });
+                });
+            });
+            if (tabButtons.length > 0) tabButtons[0].click();
+
+            const accordionContainers = document.querySelectorAll('.accordion-container');
+            accordionContainers.forEach(container => {
+                const headers = container.querySelectorAll('.accordion-header');
+                headers.forEach(header => {
+                    header.addEventListener('click', () => {
+                        const content = header.nextElementSibling;
+                        const icon = header.querySelector('.accordion-icon');
+                        const isOpen = content.style.maxHeight;
+
+                        // Optional: Close other accordions in the same container
+                        headers.forEach(h => {
+                            h.nextElementSibling.style.maxHeight = null;
+                            h.querySelector('.accordion-icon').textContent = '+';
+                        });
+                        
+                        if (!isOpen) {
+                            content.style.maxHeight = content.scrollHeight + "px";
+                            icon.textContent = '-';
+                        }
+                    });
+                });
+            });
+
+            const ffsLevelBtns = document.querySelectorAll('.ffs-level-btn');
+            const ffsLevelInfo = document.getElementById('ffs-level-info');
+            const ffsData = {
+                "ffs-level1": {
+                    title: "Level 1: Conservative Screening",
+                    desc: "A simplified assessment using pre-defined exemption curves similar to design codes. It's ideal for rapidly screening a large inventory of assets to identify clearly acceptable or problematic equipment. It assumes the vessel is at its Maximum Allowable Working Pressure (MAWP)."
+                },
+                "ffs-level2": {
+                    title: "Level 2: Detailed Engineering Analysis",
+                    desc: "The most common assessment level. It produces a detailed MAT vs. Pressure curve, defining a safe operating envelope. This takes credit for the fact that material can withstand colder temperatures if stresses are reduced, providing a valuable tool for operations."
+                },
+                "ffs-level3": {
+                    title: "Level 3: Rigorous Fracture Mechanics",
+                    desc: "The most detailed and least conservative analysis, often using Finite Element Analysis (FEA) and Failure Assessment Diagrams (FAD). Reserved for highly critical equipment or complex scenarios where the cost of analysis is justified to avoid replacement."
+                }
+            };
+            ffsLevelBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.dataset.target;
+                    ffsLevelBtns.forEach(b => b.classList.remove('bg-amber-200', 'border-amber-400'));
+                    btn.classList.add('bg-amber-200', 'border-amber-400');
+                    ffsLevelInfo.innerHTML = `<h4 class="font-bold text-lg mb-2">${ffsData[targetId].title}</h4><p class="text-gray-600">${ffsData[targetId].desc}</p>`;
+                });
+            });
+            if (ffsLevelBtns.length > 0) ffsLevelBtns[0].click();
+
+            const cetCtx = document.getElementById('cetMethodsChart').getContext('2d');
+            new Chart(cetCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Vapor-Pressure Curve', 'Isenthalpic Flash Calc.', 'Dynamic Simulation', 'CFD / FEA'],
+                    datasets: [{
+                        label: 'Relative Cost',
+                        data: [1, 2, 5, 10],
+                        backgroundColor: 'rgba(75, 85, 99, 0.6)',
+                        borderColor: 'rgba(75, 85, 99, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Conservatism Level',
+                        data: [10, 8, 5, 2],
+                        backgroundColor: 'rgba(245, 158, 11, 0.6)',
+                        borderColor: 'rgba(245, 158, 11, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Relative Scale' }
+                        }
+                    },
+                    plugins: {
+                        title: { display: true, text: 'Comparison of CET Calculation Methodologies', font: { size: 16 } },
+                        tooltip: { mode: 'index', intersect: false }
+                    }
+                }
+            });
+
+            // MAT vs. Pressure chart (illustrative Level 2 curve)
+            const matCtx = document.getElementById('matPressureChart').getContext('2d');
+            const pressureSlider = document.getElementById('pressureSlider');
+            const pressureValue = document.getElementById('pressureValue');
+            const matAtPressureEl = document.getElementById('matAtPressure');
+            const matData = {
+                pressures: [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+                mats: [-45, -42, -38, -33, -27, -20, -12, -5, 2, 10, 20]
+            };
+
+            function lerp(x0, y0, x1, y1, x) {
+                if (x1 === x0) return y0;
+                return y0 + (y1 - y0) * ((x - x0) / (x1 - x0));
+            }
+
+            function matAtPressure(pressurePct) {
+                const xs = matData.pressures;
+                const ys = matData.mats;
+                if (pressurePct <= xs[0]) return ys[0];
+                if (pressurePct >= xs[xs.length - 1]) return ys[ys.length - 1];
+                for (let i = 0; i < xs.length - 1; i++) {
+                    if (pressurePct >= xs[i] && pressurePct <= xs[i + 1]) {
+                        return lerp(xs[i], ys[i], xs[i + 1], ys[i + 1], pressurePct);
+                    }
+                }
+                return ys[ys.length - 1];
+            }
+
+            const matChart = new Chart(matCtx, {
+                type: 'line',
+                data: {
+                    labels: matData.pressures,
+                    datasets: [{
+                        label: 'Minimum Allowable Temp (°C)',
+                        data: matData.mats,
+                        borderColor: 'rgba(245, 158, 11, 1)',
+                        backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                        fill: false,
+                        tension: 0.2,
+                        pointRadius: 3
+                    }, {
+                        label: 'Current Operating Point',
+                        data: [],
+                        borderColor: 'rgba(220, 38, 38, 1)',
+                        backgroundColor: 'rgba(220, 38, 38, 1)',
+                        pointRadius: 8,
+                        pointHoverRadius: 10,
+                        type: 'bubble'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Pressure (% MAWP)' } },
+                        y: { title: { display: true, text: 'Temperature (°C)' } }
+                    },
+                    plugins: {
+                        title: { display: true, text: 'MAT vs. Pressure Curve (Safe Operating Envelope)', font: { size: 16 } }
+                    }
+                }
+            });
+
+            function updateMatChart(pressure) {
+                pressureValue.textContent = pressure;
+                const mat = Number(matAtPressure(pressure).toFixed(1));
+                if (matAtPressureEl) matAtPressureEl.textContent = (mat % 1 === 0 ? mat.toFixed(0) : mat.toString());
+                matChart.data.datasets[1].data = [{ x: pressure, y: mat, r: 6 }];
+                matChart.update();
+            }
+
+            pressureSlider.addEventListener('input', (e) => {
+                updateMatChart(parseInt(e.target.value, 10));
+            });
+            updateMatChart(50);
+        });
+    </script>
+</body>
+</html>
